@@ -1,4 +1,3 @@
-#include <assert.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,6 +6,14 @@
 #include "../src/core.h"
 #include "../src/json_mini.h"
 #include "../src/wav_gen.h"
+
+/* Release-safe check macro (assert() is compiled out when NDEBUG is set in Release CI builds). */
+#define assert(cond) do { \
+    if (!(cond)) { \
+        fprintf(stderr, "CHECK FAILED (%s:%d): %s\n", __FILE__, __LINE__, #cond); \
+        exit(1); \
+    } \
+} while (0)
 
 static void test_json_and_config(void) {
     AppConfig cfg, cfg2;
