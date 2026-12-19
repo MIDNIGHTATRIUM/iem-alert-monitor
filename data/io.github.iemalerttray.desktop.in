@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=IEM Alert Monitor
+GenericName=Weather Alert Tray Monitor
+Comment=Real-time NWS weather alerts from IEM & IEMBot with system tray and urgent DND bypass
+Exec=@EXEC@
+Icon=iem-alert-tray
+Terminal=false
+Categories=Utility;Network;Science;
+StartupNotify=true
+StartupWMClass=io.github.iemalerttray
+Keywords=weather;tornado;warning;nws;iem;iembot;alerts;radar;

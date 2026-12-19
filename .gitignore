@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Local build outputs
+windows/build/
+windows/build-x64/
+windows/build-x86/
+*.exe
+*.obj
+*.o
+*.res
+*.pdb
+*.ilk
+*.lib
+*.exp
+test_core
+
+# Runtime / user data
+*.db
+*.db-journal
+*.wav
+!windows/tests/fixtures/*.wav
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

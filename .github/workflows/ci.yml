@@ -1,0 +1,91 @@
+name: CI & Windows Builds
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  linux-tests:
+    name: Linux Python & C Core Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Syntax check & Python unit tests
+        run: |
+          python3 -m py_compile iem_alert/*.py iem-alert-tray
+          python3 -m unittest discover -s tests -v
+
+      - name: Compile & run portable C99 core tests (ASan + UBSan)
+        run: |
+          gcc -std=c99 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined \
+            windows/src/json_mini.c windows/src/core.c windows/src/wav_gen.c \
+            windows/tests/test_core.c -lm -o test_core
+          ./test_core
+
+  windows-build:
+    name: Windows 7+ EXE (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            cmake_arch: x64
+            artifact_name: IEMAlertMonitor-win64
+          - arch: x86
+            cmake_arch: Win32
+            artifact_name: IEMAlertMonitor-win32
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure CMake (${{ matrix.arch }})
+        run: cmake -S windows -B build-${{ matrix.arch }} -A ${{ matrix.cmake_arch }}
+
+      - name: Build Release (${{ matrix.arch }})
+        run: cmake --build build-${{ matrix.arch }} --config Release
+
+      - name: Run C core unit tests (${{ matrix.arch }})
+        run: ctest --test-dir build-${{ matrix.arch }} -C Release --output-on-failure
+
+      - name: Package standalone executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "build-${{ matrix.arch }}\Release\IEMAlertMonitor.exe" "dist\${{ matrix.artifact_name }}.exe"
+          Copy-Item "windows\README.md" "dist\README-WINDOWS.md"
+          Copy-Item "LICENSE" "dist\LICENSE"
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: dist/
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ linux-tests, windows-build ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/IEMAlertMonitor-win64/IEMAlertMonitor-win64.exe
+            artifacts/IEMAlertMonitor-win32/IEMAlertMonitor-win32.exe
+          generate_release_notes: true
