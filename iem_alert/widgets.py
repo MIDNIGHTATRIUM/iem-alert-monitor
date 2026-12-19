@@ -477,4 +477,4 @@ class UrgentPopupWindow(Adw.Window):
         content.append(btn_row)
 
         outer.append(content)
-        self.set_child(outer)
+        self.set_content(outer)

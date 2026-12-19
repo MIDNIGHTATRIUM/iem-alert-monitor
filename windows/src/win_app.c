@@ -859,26 +859,23 @@ static void build_detail_text(const AlertRecord *a, char *out, size_t cap) {
     );
 }
 
+typedef struct {
+    HWND hDetail;
+    char product_id[96];
+} RawFetchReq;
+
 static DWORD WINAPI fetch_raw_thread(LPVOID lp) {
-    DetailState *ds = (DetailState *)lp;
+    RawFetchReq *req = (RawFetchReq *)lp;
     char path[160], err[96];
     size_t len = 0;
-    snprintf(path, sizeof(path), "/api/1/nwstext/%s", ds->alert.product_id);
+    snprintf(path, sizeof(path), "/api/1/nwstext/%s", req->product_id);
     char *raw = win_http_get("mesonet.agron.iastate.edu", path, &len, err, sizeof(err));
-    if (raw) {
-        enrich_alert_with_raw_text(&ds->alert, raw, NULL);
+    if (IsWindow(req->hDetail)) {
+        PostMessageW(req->hDetail, WM_APP_NWSTEXT_DONE, 0, (LPARAM)raw);
+    } else {
         free(raw);
     }
-    if (IsWindow(ds->hText)) {
-        char buf[12288];
-        build_detail_text(&ds->alert, buf, sizeof(buf));
-        wchar_t *wb = (wchar_t *)calloc(16384, sizeof(wchar_t));
-        if (wb) {
-            u8_to_w(buf, wb, 16384);
-            SetWindowTextW(ds->hText, wb);
-            free(wb);
-        }
-    }
+    free(req);
     return 0;
 }
 
@@ -915,6 +912,22 @@ static LRESULT CALLBACK detail_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (!ds->alert.product_id[0]) EnableWindow(b1, FALSE);
             return 0;
         }
+        case WM_APP_NWSTEXT_DONE: {
+            char *raw = (char *)lp;
+            if (ds && raw) {
+                enrich_alert_with_raw_text(&ds->alert, raw, NULL);
+                char buf[12288];
+                build_detail_text(&ds->alert, buf, sizeof(buf));
+                wchar_t *wb = (wchar_t *)calloc(16384, sizeof(wchar_t));
+                if (wb) {
+                    u8_to_w(buf, wb, 16384);
+                    SetWindowTextW(ds->hText, wb);
+                    free(wb);
+                }
+            }
+            free(raw);
+            return 0;
+        }
         case WM_COMMAND:
             if (LOWORD(wp) == IDC_DLG_CANCEL) DestroyWindow(hwnd);
             else if (LOWORD(wp) == IDC_DET_OPEN_WEB && ds) {
@@ -925,12 +938,19 @@ static LRESULT CALLBACK detail_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     ShellExecuteW(hwnd, L"open", wu, NULL, NULL, SW_SHOWNORMAL);
                 }
             } else if (LOWORD(wp) == IDC_DET_FETCH_RAW && ds && ds->alert.product_id[0]) {
-                HANDLE t = CreateThread(NULL, 0, fetch_raw_thread, ds, 0, NULL);
-                if (t) CloseHandle(t);
+                RawFetchReq *req = (RawFetchReq *)calloc(1, sizeof(RawFetchReq));
+                if (req) {
+                    req->hDetail = hwnd;
+                    strncpy(req->product_id, ds->alert.product_id, sizeof(req->product_id) - 1);
+                    HANDLE t = CreateThread(NULL, 0, fetch_raw_thread, req, 0, NULL);
+                    if (t) CloseHandle(t);
+                    else free(req);
+                }
             }
             return 0;
         case WM_DESTROY:
             free(ds);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
             return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);

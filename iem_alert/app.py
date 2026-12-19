@@ -428,6 +428,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.alert_listbox = Gtk.ListBox()
         self.alert_listbox.set_selection_mode(Gtk.SelectionMode.NONE)
         self.alert_listbox.add_css_class("boxed-list")
+        self.alert_listbox.connect("row-activated", self._on_alert_row_activated)
         scrolled.set_child(self.alert_listbox)
         outer.append(scrolled)
 
@@ -529,8 +530,13 @@ class MainWindow(Adw.ApplicationWindow):
 
         hbox.append(vbox)
         row.set_child(hbox)
-        row.connect("activated", lambda _r, a=alert: self.open_alert_detail(a))
+        row.alert_data = alert  # type: ignore[attr-defined]
         return row
+
+    def _on_alert_row_activated(self, _listbox: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
+        alert = getattr(row, "alert_data", None) if row is not None else None
+        if isinstance(alert, dict):
+            self.open_alert_detail(alert)
 
     def open_alert_detail(self, alert: dict[str, Any]) -> None:
         dlg = AlertDetailDialog(

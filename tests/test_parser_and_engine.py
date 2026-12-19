@@ -272,6 +272,24 @@ class TestStorageAndSounds(unittest.TestCase):
                     self.assertEqual(wf.getnchannels(), 1)
                     self.assertGreater(wf.getnframes(), 10000)
 
+    def test_dbusmenu_variant_not_double_boxed(self) -> None:
+        import gi
+        gi.require_version("GLib", "2.0")
+        from gi.repository import GLib
+        from iem_alert.tray import TrayIcon
+
+        tray = TrayIcon({})
+        children = [tray._menu_item_variant(iid, props) for iid, props in tray._menu_items()]
+        root = (0, {"children-display": GLib.Variant("s", "submenu")}, children)
+        packed = GLib.Variant("(u(ia{sv}av))", (1, root))
+        arr = packed.get_child_value(1).get_child_value(2)
+        self.assertGreater(arr.n_children(), 5)
+        for i in range(arr.n_children()):
+            outer_v = arr.get_child_value(i)
+            self.assertEqual(outer_v.get_type_string(), "v")
+            # Must unwrap ONCE directly to (ia{sv}av), NOT another 'v'
+            self.assertEqual(outer_v.get_child_value(0).get_type_string(), "(ia{sv}av)")
+
 
 if __name__ == "__main__":
     unittest.main()

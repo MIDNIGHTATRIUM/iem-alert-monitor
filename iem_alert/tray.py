@@ -414,8 +414,11 @@ class TrayIcon:
             parent_id, _depth, _prop_names = params.unpack()
             children_v: list[GLib.Variant] = []
             if parent_id == 0:
+                # GLib.Variant("(u(ia{sv}av))", ...) automatically boxes each element of `av`
+                # in a single variant `v` — wrapping in GLib.Variant("v", ...) double-boxes it
+                # and breaks appindicatorsupport's dbusMenu.js deep_unpack().
                 children_v = [
-                    GLib.Variant("v", self._menu_item_variant(iid, props))
+                    self._menu_item_variant(iid, props)
                     for iid, props in self._menu_items()
                 ]
             root = (0, {"children-display": GLib.Variant("s", "submenu")}, children_v)
