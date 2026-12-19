@@ -273,7 +273,10 @@ class TestStorageAndSounds(unittest.TestCase):
                     self.assertGreater(wf.getnframes(), 10000)
 
     def test_dbusmenu_variant_not_double_boxed(self) -> None:
-        import gi
+        try:
+            import gi
+        except ModuleNotFoundError:
+            self.skipTest("PyGObject (gi) not installed in this Python environment")
         gi.require_version("GLib", "2.0")
         from gi.repository import GLib
         from iem_alert.tray import TrayIcon
